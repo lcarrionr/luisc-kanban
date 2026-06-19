@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LuisC · Kanban</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#EEF1F7;
+    --surface:#FFFFFF;
+    --col:#F7F9FC;
+    --ink:#15202E;
+    --muted:#64748B;
+    --line:#E1E7F0;
+    --line-strong:#CBD5E3;
+    --accent:#2F6BFF;
+    --accent-ink:#1B3FA8;
+    --shadow:0 1px 2px rgba(21,32,46,.06), 0 4px 14px rgba(21,32,46,.05);
+    --shadow-lift:0 8px 28px rgba(27,63,168,.18);
+    --radius:14px;
+    --prio-alta:#E5484D;
+    --prio-media:#E8910C;
+    --prio-baja:#94A3B8;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:
+      radial-gradient(1200px 600px at 12% -10%, #F4F7FF 0%, transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Inter",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    display:flex;flex-direction:column;min-height:100vh;
+  }
+
+  /* ---------- Header ---------- */
+  header.app{
+    position:sticky;top:0;z-index:30;
+    background:rgba(238,241,247,.82);
+    backdrop-filter:saturate(160%) blur(10px);
+    border-bottom:1px solid var(--line);
+    padding:14px clamp(16px,3vw,32px);
+  }
+  .head-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .mark{
+    width:34px;height:34px;border-radius:9px;flex:none;
+    background:linear-gradient(135deg,var(--accent),#5B8BFF);
+    box-shadow:0 4px 12px rgba(47,107,255,.35);
+    position:relative;
+  }
+  .mark::before,.mark::after{content:"";position:absolute;background:#fff;border-radius:2px;opacity:.95}
+  .mark::before{left:9px;top:8px;width:5px;height:18px}
+  .mark::after{left:9px;top:8px;width:16px;height:5px}
+  .brand h1{
+    font-family:"Space Grotesk",sans-serif;font-weight:700;
+    font-size:clamp(15px,2.2vw,19px);letter-spacing:-.01em;margin:0;line-height:1.1;
+  }
+  .brand .sub{font-size:11.5px;color:var(--muted);font-weight:500;letter-spacing:.02em}
+  .spacer{flex:1 1 auto}
+  .search{
+    display:flex;align-items:center;gap:8px;background:var(--surface);
+    border:1px solid var(--line);border-radius:10px;padding:7px 11px;min-width:180px;
+  }
+  .search input{border:0;outline:0;background:transparent;font:inherit;font-size:13px;width:100%;color:var(--ink)}
+  .search svg{flex:none;color:var(--muted)}
+  .btns{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  button{font:inherit;cursor:pointer}
+  .btn{
+    display:inline-flex;align-items:center;gap:7px;
+    border:1px solid var(--line);background:var(--surface);color:var(--ink);
+    padding:8px 13px;border-radius:10px;font-size:13px;font-weight:500;
+    transition:transform .08s ease, box-shadow .12s ease, border-color .12s;
+  }
+  .btn:hover{border-color:var(--line-strong);box-shadow:var(--shadow)}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .btn.primary:hover{box-shadow:0 6px 18px rgba(47,107,255,.35)}
+  .btn.ghost{background:transparent}
+  .btn svg{width:15px;height:15px}
+  :focus-visible{outline:2.5px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+  /* ---------- Board ---------- */
+  .board-wrap{flex:1 1 auto;overflow-x:auto;overflow-y:hidden;padding:18px clamp(16px,3vw,32px) 8px}
+  .board{display:flex;gap:14px;align-items:flex-start;min-height:60vh;width:max-content}
+  .group{display:flex;flex-direction:column;gap:10px}
+  .group-band{
+    display:flex;align-items:center;gap:9px;padding:0 4px;height:24px;
+  }
+  .group-band .tag{
+    font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:11px;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+  }
+  .group-band .rule{flex:1;height:1px;background:var(--line-strong)}
+  .group--doing .group-band .tag{color:var(--accent-ink)}
+  .group--doing{
+    background:linear-gradient(180deg,rgba(47,107,255,.06),rgba(47,107,255,.02));
+    border:1px solid rgba(47,107,255,.14);
+    border-radius:16px;padding:10px;margin-top:-10px;padding-top:14px;
+  }
+  .columns{display:flex;gap:12px;align-items:flex-start}
+
+  .col{
+    width:262px;flex:none;background:var(--col);
+    border:1px solid var(--line);border-radius:var(--radius);
+    display:flex;flex-direction:column;max-height:calc(100vh - 150px);
+    transition:border-color .12s, background .12s;
+  }
+  .col.drop{border-color:var(--accent);background:#EEF3FF;box-shadow:inset 0 0 0 1px var(--accent)}
+  .col-head{display:flex;align-items:center;gap:9px;padding:12px 13px 9px}
+  .node{
+    width:22px;height:22px;border-radius:50%;flex:none;
+    display:grid;place-items:center;color:#fff;
+    font-family:"JetBrains Mono",monospace;font-weight:600;font-size:11px;
+    box-shadow:0 2px 6px rgba(21,32,46,.18);
+  }
+  .col-title{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:13.5px;letter-spacing:-.01em;line-height:1.15;flex:1;min-width:0}
+  .count{
+    font-family:"JetBrains Mono",monospace;font-size:11.5px;color:var(--muted);
+    background:var(--surface);border:1px solid var(--line);border-radius:20px;
+    padding:1px 8px;font-weight:600;flex:none;
+  }
+  .col-body{
+    padding:4px 9px 11px;overflow-y:auto;flex:1;min-height:54px;
+    display:flex;flex-direction:column;gap:9px;scrollbar-width:thin;
+  }
+  .col-body.empty::after{
+    content:"Suelta tarjetas aquí";
+    display:block;text-align:center;color:var(--muted);font-size:12px;
+    padding:18px 8px;border:1.5px dashed var(--line-strong);border-radius:10px;opacity:.7;
+  }
+
+  /* ---------- Card ---------- */
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:11px;
+    padding:11px 11px 9px;box-shadow:var(--shadow);cursor:grab;position:relative;
+    transition:box-shadow .12s, transform .08s, border-color .12s;
+  }
+  .card:hover{box-shadow:var(--shadow-lift);border-color:var(--line-strong)}
+  .card.dragging{opacity:.45;cursor:grabbing}
+  .card-top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .prio{width:8px;height:8px;border-radius:50%;flex:none}
+  .prio.alta{background:var(--prio-alta)} .prio.media{background:var(--prio-media)} .prio.baja{background:var(--prio-baja)}
+  .cid{font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--accent-ink);font-weight:600;letter-spacing:.02em}
+  .cid.tbd{color:var(--muted);font-weight:500}
+  .tid{font-family:"JetBrains Mono",monospace;font-size:9.5px;color:#A4AEBE;font-weight:500;letter-spacing:.02em}
+  .card-title{font-size:13.5px;font-weight:600;line-height:1.32;color:var(--ink);word-break:break-word}
+  .card-desc{font-size:12px;color:var(--muted);line-height:1.45;margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .card-foot{display:flex;align-items:center;gap:6px;margin-top:9px;flex-wrap:wrap}
+  .chip{
+    font-size:10.5px;font-weight:600;color:var(--accent-ink);
+    background:rgba(47,107,255,.10);border:1px solid rgba(47,107,255,.18);
+    padding:2px 8px;border-radius:20px;letter-spacing:.01em;
+  }
+  .card-actions{display:flex;gap:3px;margin-left:auto;opacity:0;transition:opacity .12s}
+  .card:hover .card-actions,.card:focus-within .card-actions{opacity:1}
+  .iconbtn{
+    width:25px;height:25px;border-radius:7px;border:1px solid var(--line);
+    background:var(--surface);display:grid;place-items:center;color:var(--muted);
+  }
+  .iconbtn:hover{color:var(--ink);border-color:var(--line-strong);background:#F1F4F9}
+  .iconbtn:disabled{opacity:.3;cursor:not-allowed}
+  .iconbtn svg{width:13px;height:13px}
+  .drop-line{height:2px;background:var(--accent);border-radius:2px;margin:1px 2px;box-shadow:0 0 6px rgba(47,107,255,.6)}
+
+  /* ---------- Modal ---------- */
+  .overlay{position:fixed;inset:0;background:rgba(15,23,42,.42);backdrop-filter:blur(3px);z-index:50;display:none;align-items:center;justify-content:center;padding:18px}
+  .overlay.open{display:flex}
+  .modal{
+    background:var(--surface);border-radius:18px;width:min(480px,100%);
+    box-shadow:0 24px 70px rgba(15,23,42,.35);border:1px solid var(--line);
+    overflow:hidden;animation:pop .16s ease;
+  }
+  @keyframes pop{from{transform:translateY(8px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+  .modal h2{font-family:"Space Grotesk",sans-serif;margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em}
+  .modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 6px}
+  .modal-body{padding:6px 20px 4px;display:flex;flex-direction:column;gap:13px}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .field input,.field textarea,.field select{
+    font:inherit;font-size:13.5px;color:var(--ink);background:var(--col);
+    border:1px solid var(--line);border-radius:10px;padding:9px 11px;outline:none;
+  }
+  .field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(47,107,255,.12)}
+  .field textarea{resize:vertical;min-height:64px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .title-row{display:grid;grid-template-columns:1fr 116px;gap:12px}
+  #f-crm{font-family:"JetBrains Mono",monospace;letter-spacing:.04em;text-align:center}
+  .modal-foot{display:flex;align-items:center;gap:9px;padding:14px 20px 18px;margin-top:4px}
+  .modal-foot .spacer{flex:1}
+  .btn.danger{color:var(--prio-alta);border-color:rgba(229,72,77,.3)}
+  .btn.danger:hover{background:rgba(229,72,77,.08);border-color:var(--prio-alta)}
+
+  footer.app{padding:10px clamp(16px,3vw,32px) 18px;color:var(--muted);font-size:11.5px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  footer.app code{font-family:"JetBrains Mono",monospace;background:var(--surface);border:1px solid var(--line);padding:1px 6px;border-radius:5px;color:var(--ink)}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:500;opacity:0;transition:.2s;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:560px){
+    .search{order:5;min-width:100%}
+    .col{width:80vw;max-width:300px}
+    .grid2{grid-template-columns:1fr}
+    .title-row{grid-template-columns:1fr}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="app">
+  <div class="head-row">
+    <div class="brand">
+      <div class="mark" aria-hidden="true"></div>
+      <div>
+        <h1>LuisC - Kanban</h1>
+        <div class="sub">Backlog → Doing → Done</div>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <label class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="search" type="search" placeholder="Buscar tarea, cuenta…" aria-label="Buscar" />
+    </label>
+    <div class="btns">
+      <button class="btn primary" id="addBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+        Nueva tarea
+      </button>
+      <button class="btn ghost" id="exportBtn" title="Descargar data.json para commitear al repo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
+        Export
+      </button>
+      <button class="btn ghost" id="importBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21V9m0 0 4 4m-4-4-4 4M5 3h14"/></svg>
+        Import
+      </button>
+      <input type="file" id="fileInput" accept="application/json" hidden />
+    </div>
+  </div>
+</header>
+
+<div class="board-wrap">
+  <div class="board" id="board"></div>
+</div>
+
+<footer class="app">
+  <span>Persistencia automática en este navegador (<code>localStorage</code>).</span>
+  <span>Para versionar: <strong>Export</strong> → commitea <code>data.json</code> en la raíz del repo.</span>
+</footer>
+
+<!-- Modal -->
+<div class="overlay" id="overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head"><h2 id="modalTitle">Nueva tarea</h2></div>
+    <div class="modal-body">
+      <div class="title-row">
+        <div class="field">
+          <label for="f-title">Título</label>
+          <input id="f-title" type="text" placeholder="p.ej. BBVA · Open Banking discovery" maxlength="120" />
+        </div>
+        <div class="field">
+          <label for="f-crm">CRM ID</label>
+          <input id="f-crm" type="text" inputmode="numeric" placeholder="TBD" maxlength="7" autocomplete="off" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-desc">Descripción</label>
+        <textarea id="f-desc" placeholder="Contexto, alcance, próximos pasos…"></textarea>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="f-prio">Prioridad</label>
+          <select id="f-prio">
+            <option value="alta">Alta</option>
+            <option value="media" selected>Media</option>
+            <option value="baja">Baja</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-tag">Cuenta / etiqueta</label>
+          <input id="f-tag" type="text" placeholder="p.ej. La Positiva" maxlength="40" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-stage">Etapa</label>
+        <select id="f-stage"></select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn danger" id="deleteBtn" style="display:none">Eliminar</button>
+      <div class="spacer"></div>
+      <button class="btn ghost" id="cancelBtn">Cancelar</button>
+      <button class="btn primary" id="saveBtn">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const STORE_KEY = "solutioning.kanban.v1";
+
+const STAGES = [
+  { id:"backlog",      name:"Backlog",                group:"Backlog", n:1, color:"#64748B" },
+  { id:"qa",           name:"Q&A",                    group:"Doing",   n:2, color:"#60A5FA" },
+  { id:"resources",    name:"Resource loading",       group:"Doing",   n:3, color:"#4F87F6" },
+  { id:"architecture", name:"Solution architecture",  group:"Doing",   n:4, color:"#3B72F2" },
+  { id:"cost",         name:"Cloud cost estimation",  group:"Doing",   n:5, color:"#2F6BFF" },
+  { id:"proposal",     name:"Tech proposal",          group:"Doing",   n:6, color:"#2456E6" },
+  { id:"review",       name:"Review",                 group:"Doing",   n:7, color:"#1D44C9" },
+  { id:"done",         name:"Done",                   group:"Done",    n:8, color:"#16A34A" },
+];
+const stageById = id => STAGES.find(s => s.id === id) || STAGES[0];
+
+const SAMPLE = [
+  { title:"La Positiva · AMS LangGraph + MCP orchestration", crmId:"4820157", desc:"Diseño del orchestration layer sobre ITSM existente. Definir tools y checkpoints human-in-the-loop.", priority:"alta", tag:"La Positiva", stage:"architecture" },
+  { title:"BBVA · Open Banking discovery", crmId:"4791032", desc:"Mapear landscape regulatorio SBS y APIs candidatas para la propuesta.", priority:"media", tag:"BBVA", stage:"qa" },
+  { title:"Repsol · Cloud cost review", crmId:"4833600", desc:"Estimación comparada AWS/Azure para workloads de modernización.", priority:"media", tag:"Repsol", stage:"cost" },
+  { title:"Soporte Cognitivo · pitch tier-2", crmId:"TBD", desc:"Pulir wedge SKU para financieras LATAM tier-2.", priority:"baja", tag:"Boutique", stage:"backlog" },
+];
+
+let state = { cards: [] };
+let editingId = null;
+
+/* ---------- persistence ---------- */
+function save(){
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){ /* sandbox: ignore */ }
+}
+function loadLocal(){
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw){ const p = JSON.parse(raw); if(p && Array.isArray(p.cards)) return p; }
+  } catch(e){}
+  return null;
+}
+async function loadSeed(){
+  try {
+    const res = await fetch("data.json", { cache:"no-store" });
+    if(res.ok){ const p = await res.json(); if(p && Array.isArray(p.cards)) return p; }
+  } catch(e){}
+  return null;
+}
+function nextId(){
+  let max = 0;
+  state.cards.forEach(c => { const m = /^T-(\d+)$/.exec(c.id||""); if(m) max = Math.max(max, +m[1]); });
+  return "T-" + String(max+1).padStart(4,"0");
+}
+
+/* ---------- render ---------- */
+const board = document.getElementById("board");
+function currentFilter(){ return (document.getElementById("search").value||"").trim().toLowerCase(); }
+
+function render(){
+  const f = currentFilter();
+  const groups = ["Backlog","Doing","Done"];
+  board.innerHTML = "";
+  groups.forEach(g => {
+    const gEl = document.createElement("div");
+    gEl.className = "group group--" + g.toLowerCase();
+    const band = document.createElement("div");
+    band.className = "group-band";
+    band.innerHTML = `<span class="tag">${g}</span><span class="rule"></span>`;
+    gEl.appendChild(band);
+    const cols = document.createElement("div");
+    cols.className = "columns";
+    STAGES.filter(s => s.group === g).forEach(s => cols.appendChild(renderColumn(s, f)));
+    gEl.appendChild(cols);
+    board.appendChild(gEl);
+  });
+}
+
+function renderColumn(stage, filter){
+  const col = document.createElement("div");
+  col.className = "col"; col.dataset.stage = stage.id;
+  const cards = state.cards.filter(c => c.stage === stage.id);
+  const visible = cards.filter(c => matches(c, filter));
+
+  const head = document.createElement("div");
+  head.className = "col-head";
+  head.innerHTML =
+    `<span class="node" style="background:${stage.color}">${stage.n}</span>`+
+    `<span class="col-title">${esc(stage.name)}</span>`+
+    `<span class="count">${visible.length}</span>`;
+  col.appendChild(head);
+
+  const body = document.createElement("div");
+  body.className = "col-body" + (cards.length ? "" : " empty");
+  visible.forEach(c => body.appendChild(renderCard(c, stage)));
+  col.appendChild(body);
+
+  // drop zone
+  col.addEventListener("dragover", e => {
+    e.preventDefault();
+    col.classList.add("drop");
+    const after = getDropTarget(body, e.clientY);
+    clearDropLines();
+    const line = document.createElement("div"); line.className = "drop-line";
+    if(after == null) body.appendChild(line); else body.insertBefore(line, after);
+  });
+  col.addEventListener("dragleave", e => { if(!col.contains(e.relatedTarget)){ col.classList.remove("drop"); clearDropLines(); } });
+  col.addEventListener("drop", e => {
+    e.preventDefault(); col.classList.remove("drop"); clearDropLines();
+    const id = e.dataTransfer.getData("text/plain");
+    const after = getDropTarget(body, e.clientY);
+    const beforeId = after ? after.dataset.id : null;
+    moveCard(id, stage.id, beforeId);
+  });
+  return col;
+}
+
+function renderCard(c, stage){
+  const idx = STAGES.findIndex(s => s.id === stage.id);
+  const el = document.createElement("article");
+  el.className = "card"; el.draggable = true; el.dataset.id = c.id; el.tabIndex = 0;
+  el.innerHTML =
+    `<div class="card-top"><span class="prio ${c.priority}" title="Prioridad ${c.priority}"></span>`+
+    `<span class="cid ${(!c.crmId||c.crmId==='TBD')?'tbd':''}">CRM ${esc(c.crmId||'TBD')}</span>`+
+    `<span class="tid">${c.id}</span>`+
+    `<div class="card-actions">`+
+      `<button class="iconbtn mv" data-dir="-1" ${idx===0?"disabled":""} aria-label="Mover a etapa anterior" title="Anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m15 18-6-6 6-6"/></svg></button>`+
+      `<button class="iconbtn mv" data-dir="1" ${idx===STAGES.length-1?"disabled":""} aria-label="Mover a etapa siguiente" title="Siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg></button>`+
+      `<button class="iconbtn ed" aria-label="Editar tarea" title="Editar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>`+
+    `</div></div>`+
+    `<div class="card-title">${esc(c.title)}</div>`+
+    (c.desc ? `<div class="card-desc">${esc(c.desc)}</div>` : "")+
+    (c.tag ? `<div class="card-foot"><span class="chip">${esc(c.tag)}</span></div>` : "");
+
+  el.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", c.id); e.dataTransfer.effectAllowed="move"; el.classList.add("dragging"); });
+  el.addEventListener("dragend", () => { el.classList.remove("dragging"); clearDropLines(); document.querySelectorAll(".col.drop").forEach(x=>x.classList.remove("drop")); });
+  el.querySelectorAll(".mv").forEach(b => b.addEventListener("click", ev => {
+    ev.stopPropagation();
+    const dir = +b.dataset.dir; const ni = idx + dir;
+    if(ni>=0 && ni<STAGES.length) moveCard(c.id, STAGES[ni].id, null);
+  }));
+  el.querySelector(".ed").addEventListener("click", ev => { ev.stopPropagation(); openModal(c.id); });
+  el.addEventListener("dblclick", () => openModal(c.id));
+  return el;
+}
+
+function matches(c, f){
+  if(!f) return true;
+  return (c.title+" "+(c.desc||"")+" "+(c.tag||"")+" "+(c.crmId||"")).toLowerCase().includes(f);
+}
+function getDropTarget(container, y){
+  const els = [...container.querySelectorAll(".card:not(.dragging)")];
+  for(const el of els){ const r = el.getBoundingClientRect(); if(y < r.top + r.height/2) return el; }
+  return null;
+}
+function clearDropLines(){ document.querySelectorAll(".drop-line").forEach(l=>l.remove()); }
+function esc(s){ return String(s).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+
+/* ---------- mutations ---------- */
+function moveCard(id, stageId, beforeId){
+  const i = state.cards.findIndex(c => c.id === id);
+  if(i<0) return;
+  const [card] = state.cards.splice(i,1);
+  card.stage = stageId; card.updatedAt = Date.now();
+  if(beforeId){
+    const bi = state.cards.findIndex(c => c.id === beforeId);
+    state.cards.splice(bi<0 ? state.cards.length : bi, 0, card);
+  } else {
+    state.cards.push(card);
+  }
+  save(); render();
+}
+
+/* ---------- modal ---------- */
+const overlay = document.getElementById("overlay");
+const fStage = document.getElementById("f-stage");
+STAGES.forEach(s => { const o=document.createElement("option"); o.value=s.id; o.textContent=`${s.n}. ${s.name}`; fStage.appendChild(o); });
+document.getElementById("f-crm").addEventListener("input", e => { e.target.value = e.target.value.replace(/\D/g,"").slice(0,7); });
+
+function openModal(id){
+  editingId = id || null;
+  const c = id ? state.cards.find(x=>x.id===id) : null;
+  document.getElementById("modalTitle").textContent = c ? "Editar tarea" : "Nueva tarea";
+  document.getElementById("f-title").value = c?.title || "";
+  document.getElementById("f-crm").value   = (c?.crmId && c.crmId !== "TBD") ? c.crmId : "";
+  document.getElementById("f-desc").value  = c?.desc  || "";
+  document.getElementById("f-prio").value  = c?.priority || "media";
+  document.getElementById("f-tag").value   = c?.tag   || "";
+  fStage.value = c?.stage || "backlog";
+  document.getElementById("deleteBtn").style.display = c ? "" : "none";
+  overlay.classList.add("open");
+  setTimeout(()=>document.getElementById("f-title").focus(),40);
+}
+function closeModal(){ overlay.classList.remove("open"); editingId=null; }
+
+document.getElementById("saveBtn").addEventListener("click", () => {
+  const title = document.getElementById("f-title").value.trim();
+  if(!title){ document.getElementById("f-title").focus(); flash("Pon un título a la tarea"); return; }
+  const data = {
+    title,
+    crmId: (document.getElementById("f-crm").value.trim() || "TBD"),
+    desc: document.getElementById("f-desc").value.trim(),
+    priority: document.getElementById("f-prio").value,
+    tag: document.getElementById("f-tag").value.trim(),
+    stage: fStage.value,
+  };
+  if(editingId){
+    const c = state.cards.find(x=>x.id===editingId);
+    Object.assign(c, data, { updatedAt:Date.now() });
+  } else {
+    state.cards.push({ id:nextId(), ...data, createdAt:Date.now(), updatedAt:Date.now() });
+  }
+  save(); render(); closeModal();
+});
+document.getElementById("deleteBtn").addEventListener("click", () => {
+  if(editingId && confirm("¿Eliminar esta tarea?")){
+    state.cards = state.cards.filter(c=>c.id!==editingId);
+    save(); render(); closeModal();
+  }
+});
+document.getElementById("cancelBtn").addEventListener("click", closeModal);
+overlay.addEventListener("mousedown", e => { if(e.target===overlay) closeModal(); });
+document.addEventListener("keydown", e => {
+  if(e.key==="Escape" && overlay.classList.contains("open")) closeModal();
+  if((e.metaKey||e.ctrlKey) && e.key==="Enter" && overlay.classList.contains("open")) document.getElementById("saveBtn").click();
+});
+
+/* ---------- toolbar ---------- */
+document.getElementById("addBtn").addEventListener("click", () => openModal(null));
+document.getElementById("search").addEventListener("input", render);
+
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const payload = { version:1, exportedAt:new Date().toISOString(), cards:state.cards };
+  const blob = new Blob([JSON.stringify(payload,null,2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href=url; a.download="data.json"; a.click();
+  URL.revokeObjectURL(url); flash("data.json descargado");
+});
+document.getElementById("importBtn").addEventListener("click", () => document.getElementById("fileInput").click());
+document.getElementById("fileInput").addEventListener("change", e => {
+  const file = e.target.files[0]; if(!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const p = JSON.parse(r.result);
+      if(!p || !Array.isArray(p.cards)) throw new Error("formato");
+      state = { cards: p.cards };
+      save(); render(); flash("Tablero importado");
+    } catch(err){ flash("JSON inválido"); }
+  };
+  r.readAsText(file);
+  e.target.value = "";
+});
+
+let toastTimer;
+function flash(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 1900);
+}
+
+/* ---------- init ---------- */
+(async function init(){
+  const local = loadLocal();
+  if(local){ state = local; }
+  else {
+    const seed = await loadSeed();
+    if(seed){ state = seed; }
+    else { state = { cards: SAMPLE.map(s => ({ id:nextIdFor(state), ...s, createdAt:Date.now(), updatedAt:Date.now() })) }; }
+    save();
+  }
+  render();
+})();
+function nextIdFor(){ // sequential ids for the sample seed
+  nextIdFor._n = (nextIdFor._n||0)+1;
+  return "T-" + String(nextIdFor._n).padStart(4,"0");
+}
+</script>
+</body>
+</html>
