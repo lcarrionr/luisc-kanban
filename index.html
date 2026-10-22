@@ -107,7 +107,7 @@
   .col{
     width:262px;flex:none;background:var(--col);
     border:1px solid var(--line);border-radius:var(--radius);
-    display:flex;flex-direction:column;max-height:calc(100vh - 150px);
+    display:flex;flex-direction:column;max-height:max(320px, calc(100vh - 270px));
     transition:border-color .12s, background .12s;
   }
   .col.drop{border-color:var(--accent);background:#EEF3FF;box-shadow:inset 0 0 0 1px var(--accent)}
@@ -166,6 +166,46 @@
   .iconbtn:disabled{opacity:.3;cursor:not-allowed}
   .iconbtn svg{width:13px;height:13px}
   .drop-line{height:2px;background:var(--accent);border-radius:2px;margin:1px 2px;box-shadow:0 0 6px rgba(47,107,255,.6)}
+
+  /* ---------- Notes strip ---------- */
+  .notes-wrap{padding:14px clamp(16px,3vw,32px) 0}
+  .notes-head{display:flex;align-items:center;gap:9px;padding:0 4px;height:22px;margin-bottom:6px}
+  .notes-head .tag{
+    font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:11px;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+  }
+  .notes-head .rule{flex:1;height:1px;background:var(--line-strong)}
+  .notes{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:thin;align-items:stretch}
+  .note{
+    --n-bg:#FFF4B8;--n-ink:#4A3B00;--n-edge:#E8C93A;
+    flex:none;width:200px;min-height:74px;background:var(--n-bg);color:var(--n-ink);
+    border-radius:4px 4px 10px 4px;border-top:3px solid var(--n-edge);
+    padding:8px 10px 9px;box-shadow:0 1px 2px rgba(21,32,46,.08),0 4px 10px rgba(21,32,46,.07);
+    display:flex;gap:8px;align-items:flex-start;cursor:pointer;text-align:left;
+    transition:box-shadow .12s, transform .08s, opacity .2s;
+  }
+  .note:hover{box-shadow:0 6px 18px rgba(21,32,46,.16);transform:translateY(-1px)}
+  .note.later{--n-bg:#E3EDFF;--n-ink:#1B3FA8;--n-edge:#7FA4FF}
+  .note.urgent{--n-bg:#FFE1E1;--n-ink:#8A1C1F;--n-edge:var(--prio-alta)}
+  .note.done{opacity:.5}
+  .note.done .note-text{text-decoration:line-through}
+  .note-check{
+    flex:none;width:17px;height:17px;margin-top:1px;border-radius:5px;padding:0;
+    border:1.6px solid currentColor;background:rgba(255,255,255,.55);color:inherit;
+    display:grid;place-items:center;
+  }
+  .note-check svg{width:11px;height:11px;opacity:0}
+  .note.done .note-check svg{opacity:1}
+  .note-body{min-width:0;flex:1}
+  .note-meta{font-family:"JetBrains Mono",monospace;font-size:10.5px;font-weight:600;letter-spacing:.02em;opacity:.8;margin-bottom:3px}
+  .note-text{font-size:12.5px;font-weight:500;line-height:1.35;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .note-add{
+    flex:none;width:110px;min-height:74px;border:1.5px dashed var(--line-strong);border-radius:10px;
+    background:transparent;color:var(--muted);font-size:12.5px;font-weight:500;
+  }
+  .note-add:hover{border-color:var(--accent);color:var(--accent-ink);background:rgba(47,107,255,.05)}
+  .check-row{display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
+  .check-row input{width:16px;height:16px;accent-color:var(--prio-alta)}
 
   /* ---------- Modal ---------- */
   .overlay{position:fixed;inset:0;background:rgba(15,23,42,.42);backdrop-filter:blur(3px);z-index:50;display:none;align-items:center;justify-content:center;padding:18px}
@@ -242,6 +282,11 @@
   </div>
 </header>
 
+<section class="notes-wrap" aria-label="Notas rápidas">
+  <div class="notes-head"><span class="tag">Notas · hoy y próximos días</span><span class="rule"></span><span class="count" id="notesCount">0</span></div>
+  <div class="notes" id="notes"></div>
+</section>
+
 <div class="board-wrap">
   <div class="board" id="board"></div>
 </div>
@@ -298,6 +343,44 @@
   </div>
 </div>
 
+<!-- Note modal -->
+<div class="overlay" id="noteOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
+    <div class="modal-head"><h2 id="noteModalTitle">Nueva nota</h2></div>
+    <div class="modal-body">
+      <div class="field">
+        <label for="n-text">Nota</label>
+        <input id="n-text" type="text" placeholder="p.ej. Reunión BBVA · Curso obligatorio" maxlength="140" />
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="n-day">Día</label>
+          <select id="n-day">
+            <option value="hoy">Hoy</option>
+            <option value="manana">Mañana</option>
+            <option value="fecha">Otra fecha…</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="n-time">Hora (opcional)</label>
+          <input id="n-time" type="time" />
+        </div>
+      </div>
+      <div class="field" id="n-date-field" style="display:none">
+        <label for="n-date">Fecha</label>
+        <input id="n-date" type="date" />
+      </div>
+      <label class="check-row"><input id="n-urgent" type="checkbox" /> Urgente</label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn danger" id="noteDeleteBtn" style="display:none">Eliminar</button>
+      <div class="spacer"></div>
+      <button class="btn ghost" id="noteCancelBtn">Cancelar</button>
+      <button class="btn primary" id="noteSaveBtn">Guardar</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -323,8 +406,9 @@ const SAMPLE = [
   { title:"Soporte Cognitivo · pitch tier-2", crmId:"TBD", desc:"Pulir wedge SKU para financieras LATAM tier-2.", priority:"baja", tag:"Boutique", stage:"backlog" },
 ];
 
-let state = { cards: [] };
+let state = { cards: [], notes: [] };
 let editingId = null;
+let editingNoteId = null;
 
 /* ---------- persistence ---------- */
 function save(){
@@ -348,6 +432,79 @@ function nextId(){
   let max = 0;
   state.cards.forEach(c => { const m = /^T-(\d+)$/.exec(c.id||""); if(m) max = Math.max(max, +m[1]); });
   return "T-" + String(max+1).padStart(4,"0");
+}
+
+/* ---------- notes (quick tasks) ---------- */
+// dates are local "YYYY-MM-DD" strings so they compare lexically
+function isoDay(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function todayISO(){ return isoDay(new Date()); }
+function tomorrowISO(){ const d = new Date(); d.setDate(d.getDate()+1); return isoDay(d); }
+function nextNoteId(){
+  let max = 0;
+  state.notes.forEach(n => { const m = /^N-(\d+)$/.exec(n.id||""); if(m) max = Math.max(max, +m[1]); });
+  return "N-" + String(max+1).padStart(4,"0");
+}
+// done notes stay visible (faded) the day they're checked, then disappear
+function pruneNotes(){
+  const today = todayISO();
+  const before = state.notes.length;
+  state.notes = state.notes.filter(n => !n.done || (n.doneAt||"") >= today);
+  if(state.notes.length !== before) save();
+}
+function noteKind(n, today){
+  if(n.urgent || (!n.done && n.date < today)) return "urgent";
+  return n.date === today ? "today" : "later";
+}
+function noteLabel(n, today){
+  let day;
+  if(n.date === today) day = "Hoy";
+  else if(n.date === tomorrowISO()) day = "Mañana";
+  else {
+    const [y,m,d] = n.date.split("-").map(Number);
+    day = new Date(y, m-1, d).toLocaleDateString("es", { weekday:"short", day:"numeric", month:"short" });
+    if(!n.done && n.date < today) day = "Vencida · " + day;
+  }
+  return n.time ? `${day} · ${n.time}` : day;
+}
+function sortedNotes(){
+  const today = todayISO();
+  return [...state.notes].sort((a,b) =>
+    (a.done - b.done) ||
+    ((noteKind(b,today)==="urgent") - (noteKind(a,today)==="urgent")) ||
+    a.date.localeCompare(b.date) ||
+    (a.time||"99:99").localeCompare(b.time||"99:99")
+  );
+}
+
+const notesEl = document.getElementById("notes");
+function renderNotes(){
+  const today = todayISO();
+  notesEl.innerHTML = "";
+  const list = sortedNotes();
+  document.getElementById("notesCount").textContent = list.filter(n => !n.done).length;
+  list.forEach(n => {
+    const el = document.createElement("div");
+    el.className = "note " + noteKind(n, today) + (n.done ? " done" : "");
+    el.tabIndex = 0; el.setAttribute("role","button");
+    el.innerHTML =
+      `<button class="note-check" aria-label="${n.done?"Marcar pendiente":"Marcar hecha"}" title="${n.done?"Marcar pendiente":"Marcar hecha"}">`+
+        `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M5 12.5 10 17 19 7"/></svg></button>`+
+      `<div class="note-body"><div class="note-meta">${esc(noteLabel(n, today))}</div><div class="note-text">${esc(n.text)}</div></div>`;
+    el.querySelector(".note-check").addEventListener("click", ev => { ev.stopPropagation(); toggleNote(n.id); });
+    el.addEventListener("click", () => openNoteModal(n.id));
+    el.addEventListener("keydown", ev => { if(ev.key==="Enter" && ev.target===el) openNoteModal(n.id); });
+    notesEl.appendChild(el);
+  });
+  const add = document.createElement("button");
+  add.className = "note-add"; add.textContent = "+ nota";
+  add.addEventListener("click", () => openNoteModal(null));
+  notesEl.appendChild(add);
+}
+function toggleNote(id){
+  const n = state.notes.find(x => x.id === id);
+  if(!n) return;
+  n.done = !n.done; n.doneAt = n.done ? todayISO() : null;
+  save(); renderNotes();
 }
 
 /* ---------- render ---------- */
@@ -520,14 +677,62 @@ overlay.addEventListener("mousedown", e => { if(e.target===overlay) closeModal()
 document.addEventListener("keydown", e => {
   if(e.key==="Escape" && overlay.classList.contains("open")) closeModal();
   if((e.metaKey||e.ctrlKey) && e.key==="Enter" && overlay.classList.contains("open")) document.getElementById("saveBtn").click();
+  if(e.key==="Escape" && noteOverlay.classList.contains("open")) closeNoteModal();
+  if(e.key==="Enter" && noteOverlay.classList.contains("open") && e.target.tagName==="INPUT" && e.target.type!=="checkbox") document.getElementById("noteSaveBtn").click();
 });
+
+/* ---------- note modal ---------- */
+const noteOverlay = document.getElementById("noteOverlay");
+const nDay = document.getElementById("n-day");
+const nDate = document.getElementById("n-date");
+function syncDateField(){ document.getElementById("n-date-field").style.display = nDay.value==="fecha" ? "" : "none"; }
+nDay.addEventListener("change", () => { if(nDay.value==="fecha" && !nDate.value) nDate.value = todayISO(); syncDateField(); });
+
+function openNoteModal(id){
+  editingNoteId = id || null;
+  const n = id ? state.notes.find(x=>x.id===id) : null;
+  document.getElementById("noteModalTitle").textContent = n ? "Editar nota" : "Nueva nota";
+  document.getElementById("n-text").value = n?.text || "";
+  document.getElementById("n-time").value = n?.time || "";
+  document.getElementById("n-urgent").checked = !!n?.urgent;
+  const date = n?.date || todayISO();
+  nDay.value = date===todayISO() ? "hoy" : date===tomorrowISO() ? "manana" : "fecha";
+  nDate.value = date;
+  syncDateField();
+  document.getElementById("noteDeleteBtn").style.display = n ? "" : "none";
+  noteOverlay.classList.add("open");
+  setTimeout(()=>document.getElementById("n-text").focus(),40);
+}
+function closeNoteModal(){ noteOverlay.classList.remove("open"); editingNoteId=null; }
+
+document.getElementById("noteSaveBtn").addEventListener("click", () => {
+  const text = document.getElementById("n-text").value.trim();
+  if(!text){ document.getElementById("n-text").focus(); flash("Escribe la nota"); return; }
+  const date = nDay.value==="hoy" ? todayISO() : nDay.value==="manana" ? tomorrowISO() : nDate.value;
+  if(!date){ nDate.focus(); flash("Elige una fecha"); return; }
+  const data = { text, date, time:document.getElementById("n-time").value, urgent:document.getElementById("n-urgent").checked };
+  if(editingNoteId){
+    Object.assign(state.notes.find(x=>x.id===editingNoteId), data);
+  } else {
+    state.notes.push({ id:nextNoteId(), ...data, done:false, doneAt:null, createdAt:Date.now() });
+  }
+  save(); renderNotes(); closeNoteModal();
+});
+document.getElementById("noteDeleteBtn").addEventListener("click", () => {
+  if(editingNoteId && confirm("¿Eliminar esta nota?")){
+    state.notes = state.notes.filter(n=>n.id!==editingNoteId);
+    save(); renderNotes(); closeNoteModal();
+  }
+});
+document.getElementById("noteCancelBtn").addEventListener("click", closeNoteModal);
+noteOverlay.addEventListener("mousedown", e => { if(e.target===noteOverlay) closeNoteModal(); });
 
 /* ---------- toolbar ---------- */
 document.getElementById("addBtn").addEventListener("click", () => openModal(null));
 document.getElementById("search").addEventListener("input", render);
 
 document.getElementById("exportBtn").addEventListener("click", () => {
-  const payload = { version:1, exportedAt:new Date().toISOString(), cards:state.cards };
+  const payload = { version:1, exportedAt:new Date().toISOString(), cards:state.cards, notes:state.notes };
   const blob = new Blob([JSON.stringify(payload,null,2)], {type:"application/json"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href=url; a.download="data.json"; a.click();
@@ -541,8 +746,8 @@ document.getElementById("fileInput").addEventListener("change", e => {
     try {
       const p = JSON.parse(r.result);
       if(!p || !Array.isArray(p.cards)) throw new Error("formato");
-      state = { cards: p.cards };
-      save(); render(); flash("Tablero importado");
+      state = { cards: p.cards, notes: Array.isArray(p.notes) ? p.notes : [] };
+      pruneNotes(); save(); render(); renderNotes(); flash("Tablero importado");
     } catch(err){ flash("JSON inválido"); }
   };
   r.readAsText(file);
@@ -566,7 +771,12 @@ function flash(msg){
     else { state = { cards: SAMPLE.map(s => ({ id:nextIdFor(state), ...s, createdAt:Date.now(), updatedAt:Date.now() })) }; }
     save();
   }
-  render();
+  if(!Array.isArray(state.notes)) state.notes = [];
+  pruneNotes();
+  render(); renderNotes();
+  // refresh colors/labels when the day rolls over with the page open
+  let shownDay = todayISO();
+  setInterval(() => { if(todayISO() !== shownDay){ shownDay = todayISO(); pruneNotes(); renderNotes(); } }, 60000);
 })();
 function nextIdFor(){ // sequential ids for the sample seed
   nextIdFor._n = (nextIdFor._n||0)+1;
